@@ -23,7 +23,7 @@ def save_data(data):
 
 
 # ---------------------------
-# EVALUATION ENGINE
+# EVALUATION
 # ---------------------------
 
 def evaluate(annotations, text_length):
@@ -77,37 +77,37 @@ def generate_feedback(score):
     feedback = []
 
     if score["main_idea"] == 0:
-        feedback.append("Try identifying the main idea (yellow highlight).")
+        feedback.append("Try highlighting the main idea (yellow).")
 
-    if score["evidence"] < 2:
-        feedback.append("Use at least one direct quote as evidence.")
+    if score["evidence"] < 1:
+        feedback.append("Include at least one quote as evidence.")
 
     if score["literary"] == 0:
-        feedback.append("Look for imagery or figurative language.")
+        feedback.append("Try identifying imagery or figurative language.")
 
-    if score["depth"] < 2:
+    if score["depth"] < 1:
         feedback.append("Explain your thinking using 'because'.")
 
     if score["coverage"] < 20:
-        feedback.append("Try annotating more of the text.")
+        feedback.append("Highlight more of the text.")
 
     if score["total"] > 6:
-        feedback.append("Great job — strong thinking!")
+        feedback.append("Excellent work!")
 
     return feedback
 
 
 # ---------------------------
-# FRONTEND
+# PAGE TEMPLATE
 # ---------------------------
 
-def page_template(title, content):
+def page(title, content):
     return Response(f"""
     <html>
     <head>
         <title>{title}</title>
     </head>
-    <body style="font-family: Arial; max-width: 900px; margin: auto; line-height: 1.6;">
+    <body style="font-family: Arial; max-width: 900px; margin:auto; line-height:1.6;">
 
         <div style="background:#4CAF50;color:white;padding:15px;border-radius:8px;">
             <h1>📘 Annot8</h1>
@@ -123,13 +123,16 @@ def page_template(title, content):
     """, mimetype="text/html")
 
 
+# ---------------------------
+# PAGES
+# ---------------------------
+
 @app.route("/")
 def home():
-    return page_template("Home", """
-    <h2>Welcome!</h2>
-    <p>This lesson will teach you how to annotate texts to understand them better.</p>
+    return page("Home", """
+    <h2>Welcome</h2>
+    <p>Learn how to annotate texts like a pro!</p>
 
-    <h3>Lesson Steps</h3>
     <ol>
         <li><a href="/orientation">Orientation</a></li>
         <li><a href="/instruction">Instruction</a></li>
@@ -140,78 +143,87 @@ def home():
 
 @app.route("/orientation")
 def orientation():
-    return page_template("Orientation", """
+    return page("Orientation", """
     <h2>Orientation</h2>
-    <p>Today you will learn how to analyze a text using annotation.</p>
-    <p>Good readers think while they read — annotation helps you do that!</p>
-
-    <a href="/instruction">Next → Instruction</a>
+    <p>Annotation helps you understand texts deeply.</p>
+    <a href="/instruction">Next →</a>
     """)
 
 
 @app.route("/instruction")
 def instruction():
-    return page_template("Instruction", """
+    return page("Instruction", """
     <h2>How to Annotate</h2>
-
     <ul>
-        <li><b style="color:gold;">Yellow</b> = Main Idea</li>
-        <li><b style="color:blue;">Blue</b> = Evidence</li>
-        <li><b style="color:pink;">Pink</b> = Literary Device</li>
-        <li><b style="color:green;">Green</b> = Vocabulary</li>
+        <li><span style="background:yellow;">Yellow</span> = Main Idea</li>
+        <li><span style="background:lightblue;">Blue</span> = Evidence</li>
+        <li><span style="background:pink;">Pink</span> = Literary Device</li>
     </ul>
-
-    <p>Always explain your thinking clearly!</p>
-
     <a href="/practice">Next → Practice</a>
     """)
 
 
 @app.route("/practice")
 def practice():
-    return page_template("Practice", """
-    <h2>Practice Activity</h2>
+    return page("Practice", """
+    <h2>Practice</h2>
 
-    <p><b>Read this text:</b></p>
-    <p style="background:#f4f4f4;padding:10px;border-radius:5px;">
+    <p><b>Select text with your mouse, then click a highlight button.</b></p>
+
+    <p id="text" style="background:#f4f4f4;padding:10px;border-radius:5px;">
     Climate change is one of the most important issues today. Scientists say that temperatures are rising because of human activity. This affects animals, weather, and ecosystems.
     </p>
 
-    <h3>Step 1: Choose Annotation Type</h3>
-    <select id="type">
-        <option value="main_idea">Main Idea (Yellow)</option>
-        <option value="evidence">Evidence (Blue)</option>
-        <option value="imagery">Literary Device (Pink)</option>
-    </select>
+    <h3>Highlight</h3>
+    <button onclick="highlightText('yellow')">Main Idea</button>
+    <button onclick="highlightText('lightblue')">Evidence</button>
+    <button onclick="highlightText('pink')">Literary Device</button>
 
-    <h3>Step 2: Explain Your Thinking</h3>
-    <textarea id="comment" rows="4" style="width:100%;" placeholder="Explain why you chose this..."></textarea>
+    <h3>Explain</h3>
+    <textarea id="comment" style="width:100%;" rows="4" placeholder="Explain your thinking..."></textarea>
 
-    <h3>Step 3: Why does this matter?</h3>
-    <textarea id="why" rows="3" style="width:100%;" placeholder="This matters because..."></textarea>
+    <h3>Why does this matter?</h3>
+    <textarea id="why" style="width:100%;" rows="3" placeholder="This matters because..."></textarea>
 
     <br><br>
-
-    <button onclick="submitAnnotation()">Submit</button>
+    <button onclick="submitData()">Submit</button>
 
     <script>
-    function submitAnnotation() {
+    function highlightText(color) {
+        let selection = window.getSelection();
+        if (!selection.rangeCount) return;
+
+        let range = selection.getRangeAt(0);
+        let span = document.createElement("span");
+        span.style.backgroundColor = color;
+
+        try {
+            range.surroundContents(span);
+        } catch (e) {
+            alert("Please select a smaller section of text.");
+        }
+
+        selection.removeAllRanges();
+    }
+
+    function submitData() {
         fetch("/submit", {
             method: "POST",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
                 annotations: [{
-                    type: document.getElementById("type").value,
-                    comment: document.getElementById("comment").value + " " + document.getElementById("why").value,
+                    type: "student",
+                    comment: document.getElementById("comment").value + " " +
+                             document.getElementById("why").value,
                     start_index: 0,
-                    end_index: 120
+                    end_index: 100
                 }],
                 text_length: 200
             })
         })
         .then(res => res.json())
         .then(data => {
-            localStorage.setItem("feedback", JSON.stringify(data));
+            localStorage.setItem("result", JSON.stringify(data));
             window.location.href = "/feedback";
         });
     }
@@ -220,16 +232,16 @@ def practice():
 
 
 @app.route("/feedback")
-def feedback_page():
-    return page_template("Feedback", """
-    <h2>Feedback</h2>
+def feedback():
+    return page("Feedback", """
+    <h2>Your Feedback</h2>
 
-    <div id="output"></div>
+    <div id="results"></div>
 
     <a href="/practice">Try Again</a>
 
     <script>
-    const data = JSON.parse(localStorage.getItem("feedback"));
+    let data = JSON.parse(localStorage.getItem("result"));
 
     if (data) {
         let html = "<p><b>Score:</b> " + data.score.total + "</p>";
@@ -240,7 +252,7 @@ def feedback_page():
         });
         html += "</ul>";
 
-        document.getElementById("output").innerHTML = html;
+        document.getElementById("results").innerHTML = html;
     }
     </script>
     """)
@@ -261,16 +273,10 @@ def submit():
     feedback = generate_feedback(score)
 
     records = load_data()
-    records.append({
-        "annotations": annotations,
-        "score": score
-    })
+    records.append({"annotations": annotations, "score": score})
     save_data(records)
 
-    return jsonify({
-        "score": score,
-        "feedback": feedback
-    })
+    return jsonify({"score": score, "feedback": feedback})
 
 
 # ---------------------------
